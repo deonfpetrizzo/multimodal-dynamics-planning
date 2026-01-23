@@ -10,36 +10,93 @@ class Planner:
         self.n_samples = n_samples
         self.k = k
 
+        self.ground_samples = []
+        self.air_samples = [] 
         self.samples = []
+
+        self.ground_graph = {}
+        self.air_graph = {}
         self.graph = {}
+        
 
+    def _sample(self, z_val=10):
+        self.ground_samples = [self.map.x0, self.map.xf]
 
-    def sample(self):
-        self.samples = [self.map.x0, self.map.xf]
-
-        while len(self.samples) < self.n_samples:
-            x = np.array([
+        # randomly sample ground samples
+        while len(self.ground_samples) < self.n_samples:
+            x_ground = np.array([
                 np.random.uniform(*self.map.xlim),
-                np.random.uniform(*self.map.ylim)
+                np.random.uniform(*self.map.ylim),
+                0
             ])
-            if self.map.collision_free_point(x):
-                self.samples.append(x)
+            self.ground_samples.append(x_ground)
+            
+        # project ground samples into the air
+        self.air_samples = [
+            np.array([g[0], g[1], z_val]) for g in self.ground_samples
+        ]  
 
-        self.samples = np.array(self.samples)
+        # remove points that are in collision
+        self._remove_collision_free_points(self.ground_samples)
+        self._remove_collision_free_points(self.air_samples)
+
+        self.ground_samples = np.array(self.ground_samples)
+        self.air_samples = np.array(self.air_samples)
 
 
-    def build_roadmap(self):
-        self.graph = {i: [] for i in range(len(self.samples))}
-        tree = KDTree(self.samples)
+    def _remove_collision_free_points(self, samples):
+        samples[:] = [x for x in samples if self.map.collision_free_point(x)]
 
-        for i, x in enumerate(self.samples):
+
+    def _build_roadmap(self, samples, graph):
+        for i in range(len(samples)):
+            graph[i] = []
+
+        tree = KDTree(samples)
+
+        for i, x in enumerate(samples):
             dists, idxs = tree.query(x, k=self.k + 1)
 
             for j in idxs[1:]:
-                if self.map.collision_free_edge(x, self.samples[j]):
-                    cost = np.linalg.norm(x - self.samples[j])
-                    self.graph[i].append((j, cost))
-                    self.graph[j].append((i, cost))
+                if self.map.collision_free_edge(x, samples[j]):
+                    cost = np.linalg.norm(x - samples[j])
+                    graph[i].append((j, cost))
+                    graph[j].append((i, cost))
+
+
+
+    def build_roadmap(self):
+        self._sample()
+
+        self._build_roadmap(self.ground_samples, self.ground_graph)
+        self._build_roadmap(self.air_samples, self.air_graph)
+
+        Ng = len(self.ground_samples)
+        Na = len(self.air_samples)
+
+        # ground nodes
+        for i, edges in self.ground_graph.items():
+            self.graph[i] = [(j, c) for j, c in edges]
+
+        # air nodes
+        for i, edges in self.air_graph.items():
+            self.graph[i + Ng] = [(j + Ng, c) for j, c in edges]
+
+        air_lookup = {
+            (a[0], a[1]): i for i, a in enumerate(self.air_samples)
+        }
+
+        # add vertical connections to the graph
+        for gi, g in enumerate(self.ground_samples):
+            key = (g[0], g[1])
+
+            if key in air_lookup:
+                ai = air_lookup[key] + Ng
+                cost = abs(self.air_samples[air_lookup[key]][2] - g[2])
+                self.graph[gi].append((ai, cost))
+                self.graph[ai].append((gi, cost))
+
+        self.samples = np.vstack((self.ground_samples, self.air_samples))
 
 
     def heuristic(self, i):

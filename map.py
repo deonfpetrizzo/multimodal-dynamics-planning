@@ -7,7 +7,7 @@ class Map:
 		self.ylim = ylim
 		self.x0 = x0
 		self.xf = xf
-		self.obstacles = obstacles # list of (x,y,r) tuples
+		self.obstacles = obstacles # cylinders: list of (x,y,z,r) tuples
 		
 
 	def in_bounds(self, x):
@@ -16,8 +16,10 @@ class Map:
 
 
 	def collision_free_point(self, x):
-		for xo, yo, ro in self.obstacles:
-			if np.linalg.norm(x - np.array([xo, yo])) <= ro:
+		for xo, yo, zo, ro in self.obstacles:
+			if x[2] > zo:
+				continue
+			if np.linalg.norm(np.array([x[0], x[1]]) - np.array([xo, yo])) <= ro:
 				return False
 		return self.in_bounds(x)
 
