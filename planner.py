@@ -17,7 +17,7 @@ class Planner:
         self.ground_graph = {}
         self.air_graph = {}
         self.graph = {}
-        
+
 
     def _sample(self, z_val=10):
         self.ground_samples = [self.map.x0, self.map.xf]
@@ -37,14 +37,14 @@ class Planner:
         ]  
 
         # remove points that are in collision
-        self._remove_collision_free_points(self.ground_samples)
-        self._remove_collision_free_points(self.air_samples)
+        self._remove_bad_points(self.ground_samples)
+        self._remove_bad_points(self.air_samples)
 
         self.ground_samples = np.array(self.ground_samples)
         self.air_samples = np.array(self.air_samples)
 
 
-    def _remove_collision_free_points(self, samples):
+    def _remove_bad_points(self, samples):
         samples[:] = [x for x in samples if self.map.collision_free_point(x)]
 
 
@@ -62,7 +62,6 @@ class Planner:
                     cost = np.linalg.norm(x - samples[j])
                     graph[i].append((j, cost))
                     graph[j].append((i, cost))
-
 
 
     def build_roadmap(self):
