@@ -6,7 +6,7 @@ from map import Map
 from planner import Planner
 
 
-class Simulator:
+class Visualizer:
     def __init__(self, map, planner):
         self.map = map
         self.planner = planner

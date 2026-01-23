@@ -1,6 +1,6 @@
 from map import Map
 from planner import Planner
-from simulator import Simulator
+from visualizer import Visualizer
 
 
 if __name__ == "__main__":
@@ -10,10 +10,6 @@ if __name__ == "__main__":
         (3.0, 1.5, 3.0, 0.5),
         (1.0, 3.0, 3.0, 1.0)
     ]
-
-    # obstacles = [
-    #     (2.5, 2.5, 3.0, 2.5)
-    # ]
 
     map = Map(
         xlim=(0, 5),
@@ -27,5 +23,5 @@ if __name__ == "__main__":
     planner.build_roadmap()
     path = planner.astar()
 
-    sim = Simulator(map, planner)
-    sim.draw(path)
+    visualizer = Visualizer(map, planner)
+    visualizer.draw(path)
